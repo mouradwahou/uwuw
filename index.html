@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SchoolHub</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Cairo',sans-serif;background:linear-gradient(135deg,#89f7fe,#66a6ff);color:#0f1724;}
+header{padding:16px;text-align:center;font-size:28px;font-weight:700;background: rgba(255,255,255,0.3);color:#fff;text-shadow: 1px 1px 5px rgba(0,0,0,0.3);}
+.card{background:#fff;border-radius:16px;padding:20px;margin:16px auto;max-width:1000px;box-shadow:0 8px 25px rgba(0,0,0,0.1);}
+.btn{padding:14px 20px;border:none;border-radius:12px;color:#fff;font-weight:700;cursor:pointer;margin:6px 0;display:flex;align-items:center;gap:12px;font-size:20px;transition:0.3s;width:100%;}
+.btn:hover{opacity:0.85;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{border:1px solid #ddd;padding:8px;text-align:center;}
+th{background:#f4f4f4;}
+.hidden{display:none;}
+.notification{position:fixed;top:16px;right:16px;background:#4ECDC4;color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.2);display:none;z-index:9999;}
+input, select{padding:8px;margin:4px 0;width:100%;border-radius:8px;border:1px solid #ccc;}
+</style>
+</head>
+<body>
+<header>SchoolHub 📚</header>
+<div class="notification" id="notify"></div>
+<main>
+<div id="mainPage" class="card">
+<h2>مرحبًا بك في SchoolHub! نتمنى لك عامًا دراسيًا موفقًا 🎓📚</h2>
+<button id="btnTeacher" class="btn" style="background:#1a535c;">👨‍🏫 الأستاذ</button>
+<button id="btnStudent" class="btn" style="background:#4ECDC4;">🎓 التلميذ</button>
+<p style="text-align:center;color:#fff;margin-top:12px;text-shadow:1px 1px 3px rgba(0,0,0,0.3);">اختر وضعك لتبدأ رحلة التعلم بسهولة!</p>
+</div>
+<div id="teacherContainer" class="hidden"></div>
+<div id="studentContainer" class="hidden"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script>
+// Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyADxy16wsWsJel0-hJiWHOvNX0f-kQ_vfw",
+  authDomain: "wahoum2009.firebaseapp.com",
+  projectId: "wahoum2009",
+  storageBucket: "wahoum2009.firebasestorage.app",
+  messagingSenderId: "901798138717",
+  appId: "1:901798138717:android:a949e68e3f151bcdd98eb4"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+const teacherPasswords = {'عربية':'200901','فرنسية':'200902','إنجليزية':'200903','رياضيات':'200904','رياضة':'200905','فيزياء':'200906','علوم':'200907','اجتماعيات':'200908','تربية إسلامية':'200909'};
+const subjectColors = {'عربية':'#FF6B6B','فرنسية':'#4ECDC4','إنجليزية':'#1A535C','رياضيات':'#FFD93D','رياضة':'#FF9F1C','فيزياء':'#6A0572','علوم':'#1982C4','اجتماعيات':'#8AC926','تربية إسلامية':'#FF6F91'};
+const subjectIconsPhone = {'عربية':'📖','فرنسية':'📝','إنجليزية':'📘','رياضيات':'🔢','رياضة':'⚽','فيزياء':'⚛️','علوم':'🔬','اجتماعيات':'🌍','تربية إسلامية':'🕌'};
+
+const mainPage = document.getElementById('mainPage');
+const teacherContainer = document.getElementById('teacherContainer');
+const studentContainer = document.getElementById('studentContainer');
+const notify=document.getElementById('notify');
+
+function showNotification(msg){notify.textContent=msg;notify.style.display='block';setTimeout(()=>{notify.style.display='none';},3000);}
+function createBackButton(container){
+  const btn=document.createElement('button');
+  btn.className='btn'; btn.style.background='#6c757d'; btn.innerHTML='🔙 العودة للرئيسية';
+  btn.addEventListener('click',()=>{container.classList.add('hidden'); mainPage.classList.remove('hidden');});
+  container.prepend(btn);
+}
+
+// وظيفة عرض صفحة الأستاذ لكل مادة
+function showTeacherSubject(sub){
+  teacherContainer.innerHTML=''; createBackButton(teacherContainer);
+  const h2=document.createElement('h2'); h2.textContent=sub; teacherContainer.appendChild(h2);
+  
+  const form=document.createElement('div');
+  form.className='card';
+  form.innerHTML=`
+    <h3>إضافة عنصر جديد</h3>
+    <label>نوع:</label><select id="type"><option value="تمرين">تمرين</option><option value="فرض">فرض</option><option value="درس">درس</option></select>
+    <label>الإسم / النص:</label><input id="name" type="text"/>
+    <label>اليوم:</label><input id="day" type="text"/>
+    <label>رقم الصفحة / الساعة:</label><input id="number" type="text"/>
+    <button id="saveBtn" class="btn" style="background:#1982C4;">💾 حفظ</button>
+    <button id="deleteBtn" class="btn" style="background:#FF6B6B;">🗑️ حذف آخر عنصر</button>
+  `;
+  teacherContainer.appendChild(form);
+
+  const saveBtn=form.querySelector('#saveBtn');
+  const deleteBtn=form.querySelector('#deleteBtn');
+  saveBtn.addEventListener('click',()=>{
+    const type=form.querySelector('#type').value;
+    const name=form.querySelector('#name').value;
+    const day=form.querySelector('#day').value;
+    const number=form.querySelector('#number').value;
+    db.collection(sub).add({type,name,day,number,timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+    showNotification('تم إضافة العنصر بنجاح ✅');
+  });
+
+  deleteBtn.addEventListener('click',()=>{
+    db.collection(sub).orderBy('timestamp','desc').limit(1).get().then(snap=>{
+      snap.forEach(doc=>{doc.ref.delete(); showNotification('تم حذف العنصر الأخير 🗑️');});
+    });
+  });
+}
+
+// وظيفة عرض صفحة التلميذ لكل مادة
+function showStudentSubject(sub){
+  studentContainer.innerHTML=''; createBackButton(studentContainer);
+  const h2=document.createElement('h2'); h2.textContent=sub; studentContainer.appendChild(h2);
+
+  const table=document.createElement('table');
+  table.innerHTML=`<tr><th>النوع</th><th>الإسم / النص</th><th>اليوم</th><th>رقم الصفحة / الساعة</th></tr>`;
+  studentContainer.appendChild(table);
+
+  db.collection(sub).orderBy('timestamp','asc').onSnapshot(snapshot=>{
+    table.querySelectorAll('tr:not(:first-child)').forEach(r=>r.remove());
+    snapshot.forEach(doc=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${doc.data().type}</td><td>${doc.data().name}</td><td>${doc.data().day}</td><td>${doc.data().number}</td>`;
+      table.appendChild(tr);
+    });
+  });
+}
+
+// الأستاذ
+document.getElementById('btnTeacher').addEventListener('click',()=>{
+  mainPage.classList.add('hidden'); teacherContainer.classList.remove('hidden'); teacherContainer.innerHTML=''; createBackButton(teacherContainer);
+  const h2=document.createElement('h2'); h2.textContent='اختر المادة (مع كلمة السر)'; teacherContainer.appendChild(h2);
+
+  for(const sub in teacherPasswords){
+    const btn=document.createElement('button');
+    btn.className='btn'; btn.style.background=subjectColors[sub]; btn.innerHTML=`${subjectIconsPhone[sub]} ${sub}`;
+    btn.addEventListener('click',()=>{const pw=prompt('ادخل كلمة السر للمادة: '+sub); if(pw===teacherPasswords[sub]) showTeacherSubject(sub); else alert('كلمة السر خاطئة!');});
+    teacherContainer.appendChild(btn);
+  }
+});
+
+// التلميذ
+document.getElementById('btnStudent').addEventListener('click',()=>{
+  mainPage.classList.add('hidden'); studentContainer.classList.remove('hidden'); studentContainer.innerHTML=''; createBackButton(studentContainer);
+  const h2=document.createElement('h2'); h2.textContent='المواد'; studentContainer.appendChild(h2);
+
+  for(const sub in subjectColors){
+    const btn=document.createElement('button');
+    btn.className='btn'; btn.style.background=subjectColors[sub]; btn.innerHTML=`${subjectIconsPhone[sub]} ${sub}`;
+    btn.addEventListener('click',()=>{ showStudentSubject(sub); });
+    studentContainer.appendChild(btn);
+  }
+});
+</script>
+</body>
+</html>
